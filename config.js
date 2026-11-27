@@ -1,0 +1,31 @@
+/*  config.js — lo único que Juan Fernando edita antes de publicar la app.  */
+window.CONFIG_CF = {
+  // 1) Enlace PRELLENADO del Forms (ver GUIA.md, paso 2).
+  //    En Forms escriba PIN_AQUI en la pregunta «PIN» y LOTE_AQUI en la pregunta «Lote»,
+  //    pida «Obtener vínculo rellenado previamente» y pegue el enlace aquí.
+  FORMS_URL_PRELLENADO: "PEGUE_AQUI_EL_ENLACE_PRELLENADO_DEL_FORMS",
+
+  // 2) Caracteres máximos del lote por envío (un lote = varias cajas en una sola respuesta del Forms).
+  //    1.500 caracteres ≈ 10–12 cajas. No lo suba de 2.000: el enlace se vuelve demasiado largo.
+  MAX_CARACTERES_LOTE: 1500,
+
+  // 3) Regla de la «fecha de la foto del cuarto frío».
+  //    null  = la fecha es el día en que se registra la caja.
+  //    18    = lo registrado desde las 18:00 cuenta para la foto de la mañana siguiente.
+  HORA_CAMBIO_DE_DIA: null,
+
+  // 4) Confianza mínima por campo para no marcarlo en rojo (0–1).
+  UMBRAL_CAMPO: 0.80,
+
+  // 5) Días que se guarda en el celular el historial de cajas enviadas (para avisar duplicados).
+  DIAS_HISTORIAL: 21,
+
+  // 6) Personas que aparecen en «Su nombre», por finca. Edite esta lista cuando entre o salga alguien.
+  //    Siempre aparece además la opción «Otro (escribir)».
+  NOMBRES: {
+    "Malchinguí": ["Jeyson Huatatoca", "Juan Fernando Herrera Eras"],
+    "Pyganta": ["Juan Colcha", "Clemente Mamallacta", "Juan Fernando Herrera Eras"],
+  },
+
+  VERSION: "1.1.0",
+};
