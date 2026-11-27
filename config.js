@@ -3,7 +3,7 @@ window.CONFIG_CF = {
   // 1) Enlace PRELLENADO del Forms (ver GUIA.md, paso 2).
   //    En Forms escriba PIN_AQUI en la pregunta «PIN» y LOTE_AQUI en la pregunta «Lote»,
   //    pida «Obtener vínculo rellenado previamente» y pegue el enlace aquí.
-  FORMS_URL_PRELLENADO: "PEGUE_AQUI_EL_ENLACE_PRELLENADO_DEL_FORMS",
+  FORMS_URL_PRELLENADO: "https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=BQcHLmrVpEOjV6YLCCVBE4sQ6Kzg8TZOhTIE6x8xay1UQU5SMkxXNUhUN09LTUNHWDcxUE1PNFJTVC4u&r57d17b84653e494285eccfa8a11d1803=PIN_AQUI&r20022b03be0e46dc9fc21609fb639ca2=LOTE_AQUI",
 
   // 2) Caracteres máximos del lote por envío (un lote = varias cajas en una sola respuesta del Forms).
   //    1.500 caracteres ≈ 10–12 cajas. No lo suba de 2.000: el enlace se vuelve demasiado largo.
