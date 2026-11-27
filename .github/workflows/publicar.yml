@@ -1,0 +1,45 @@
+# Publica la app en GitHub Pages. Descarga las librerías (OCR y lector de códigos)
+# en versiones fijas y las deja junto a la app, para que funcione sin internet.
+name: Publicar app
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Librerias
+        run: |
+          mkdir -p /tmp/lib && cd /tmp/lib && npm init -y >/dev/null
+          npm install --no-audit --no-fund tesseract.js@7.0.0 tesseract.js-core@7.0.0 @tesseract.js-data/eng@1.0.0 zxing-wasm@3.1.8
+          cd "$GITHUB_WORKSPACE"
+          mkdir -p sitio && cp -r index.html app.js parser.js config.js sw.js manifest.webmanifest catalogos.json icon-192.png icon-512.png sitio/
+          mkdir -p sitio/vendor/tesseract sitio/vendor/tesseract-core sitio/vendor/lang sitio/vendor/zxing
+          L=/tmp/lib/node_modules
+          cp $L/tesseract.js/dist/tesseract.min.js $L/tesseract.js/dist/worker.min.js sitio/vendor/tesseract/
+          cp $L/tesseract.js-core/tesseract-core-lstm.wasm.js $L/tesseract.js-core/tesseract-core-simd-lstm.wasm.js $L/tesseract.js-core/tesseract-core-relaxedsimd-lstm.wasm.js sitio/vendor/tesseract-core/
+          cp $L/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz sitio/vendor/lang/
+          cp $L/zxing-wasm/dist/iife/reader/index.js sitio/vendor/zxing/zxing-reader.js
+          cp $L/zxing-wasm/dist/reader/zxing_reader.wasm sitio/vendor/zxing/
+          ls -R sitio | head -50
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: sitio
+      - id: deploy
+        uses: actions/deploy-pages@v4
