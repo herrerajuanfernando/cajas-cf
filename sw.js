@@ -1,5 +1,5 @@
 /* sw.js — guarda la app y sus librerías en el celular para que funcione sin señal. */
-const VERSION = "cf-1.1.0";
+const VERSION = "cf-1.1.1";
 const ARCHIVOS = [
   "./", "./index.html", "./app.js", "./parser.js", "./config.js", "./catalogos.json", "./manifest.webmanifest",
   "./icon-192.png", "./icon-512.png",
@@ -10,7 +10,7 @@ const ARCHIVOS = [
   "./vendor/zxing/zxing-reader.js", "./vendor/zxing/zxing_reader.wasm",
 ];
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ARCHIVOS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ARCHIVOS.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
@@ -20,7 +20,7 @@ self.addEventListener("fetch", (e) => {
   if (url.origin !== location.origin || e.request.method !== "GET") return; // el Forms va directo a internet
   // config.js y catálogos: primero internet (para recibir cambios), si no hay señal, la copia guardada
   if (/config\.js$|catalogos\.json$/.test(url.pathname)) {
-    e.respondWith(fetch(e.request).then((r) => { const c = r.clone(); caches.open(VERSION).then((ca) => ca.put(e.request, c)); return r; })
+    e.respondWith(fetch(e.request, { cache: "no-store" }).then((r) => { const c = r.clone(); caches.open(VERSION).then((ca) => ca.put(e.request, c)); return r; })
       .catch(() => caches.match(e.request)));
     return;
   }
