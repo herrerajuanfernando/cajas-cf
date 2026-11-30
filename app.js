@@ -282,15 +282,27 @@
     }
     else avisar("#avisoFoto", "warn", "No encontré el código de barras. Para que lea bien, acérquese hasta que la etiqueta llene la pantalla y tome otra foto.");
     espera("Leyendo etiqueta… (la primera vez tarda más)");
-    const w = await obtenerOCR();
-    const { data } = await w.recognize(prepararParaOCR(img, cod && cod.caja), {}, { blocks: true });
-    const palabras = (data.blocks || []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines.flatMap((l) => l.words)))
-      .map((x) => ({ t: x.text, s: x.confidence / 100, x0: x.bbox.x0, x1: x.bbox.x1, y0: x.bbox.y0, y1: x.bbox.y1 }));
-    const R = P.extraer(palabras, catalogos);
+    let R = null;
+    try {                                                     // lector principal (PaddleOCR)
+      const L = await OcrPaddle.leer(img, (i, n) => espera(`Leyendo etiqueta… ${Math.round(100 * i / n)} %`));
+      R = P.paraFormulario(L.palabras, catalogos);
+    } catch (err) {
+      console.warn("Lector principal no disponible, se usa el de respaldo", err);
+      const w = await obtenerOCR();
+      const { data } = await w.recognize(prepararParaOCR(img, cod && cod.caja), {}, { blocks: true });
+      const palabras = (data.blocks || []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines.flatMap((l) => l.words)))
+        .map((x) => ({ t: x.text, s: x.confidence / 100, x0: x.bbox.x0, x1: x.bbox.x1, y0: x.bbox.y0, y1: x.bbox.y1 }));
+      R = P.extraer(palabras, catalogos);
+    }
     espera(null);
     if (!actual.id && R["Código impreso"]) fijarCodigo(R["Código impreso"].v, "ocr");
     actual.ocr = R; actual.usoFoto = true;
     ponerEnFormulario(R);
+    const lineas = (R._lineas && R._lineas.lineas) || [];
+    if (lineas.length > 1) {                                  // todavía se guarda una fila por caja: que se vea el detalle
+      const detalle = lineas.map((l) => `${l.v["Característica"] || "color?"}${l.c["Característica"] < 0.8 ? " (revisar color)" : ""}: ${l.v["Núm. Bunch"] || "?"} ramos × ${l.v["Tallos"] || "?"} tallos, ${l.v["Gramaje"]}`).join(" · ");
+      avisar("#avisoRevisar", "warn", `Caja con ${lineas.length} líneas (${detalle}). Anote el detalle en Observaciones y guarde la caja UNA sola vez.`);
+    }
   }
   function ponerEnFormulario(R) {
     $("#cardLectura").classList.remove("oculto");

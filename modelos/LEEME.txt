@@ -1,0 +1,1 @@
+Modelos PP-OCRv3 de PaddleOCR (licencia Apache 2.0), tomados del paquete rapidocr-onnxruntime 1.2.3 de PyPI.

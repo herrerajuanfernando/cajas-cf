@@ -1,5 +1,5 @@
 /* sw.js — guarda la app y sus librerías en el celular para que funcione sin señal. */
-const VERSION = "cf-1.2.0";
+const VERSION = "cf-1.3.0";
 const ARCHIVOS = [
   "./", "./index.html", "./app.js", "./parser.js", "./config.js", "./catalogos.json", "./manifest.webmanifest",
   "./icon-192.png", "./icon-512.png",
@@ -7,7 +7,7 @@ const ARCHIVOS = [
   "./vendor/tesseract-core/tesseract-core-lstm.wasm.js", "./vendor/tesseract-core/tesseract-core-simd-lstm.wasm.js",
   "./vendor/tesseract-core/tesseract-core-relaxedsimd-lstm.wasm.js",
   "./vendor/lang/eng.traineddata.gz",
-  "./vendor/zxing/zxing-reader.js", "./vendor/zxing/zxing_reader.wasm",
+  "./vendor/zxing/zxing-reader.js", "ocr_paddle.js", "reglas_paddle.js", "vendor/ort/ort.wasm.min.js", "vendor/ort/ort-wasm-simd-threaded.mjs", "vendor/ort/ort-wasm-simd-threaded.wasm", "vendor/paddle/det.onnx", "vendor/paddle/rec.onnx", "vendor/paddle/caracteres.json", "./vendor/zxing/zxing_reader.wasm",
 ];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ARCHIVOS.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
