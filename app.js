@@ -164,6 +164,24 @@
     }
     return null;
   }
+  // En una foto de lejos el código queda muy pequeño: si no sale en la foto completa, se busca por zonas ampliadas.
+  async function detectarCodigoFoto(img) {
+    const entera = await detectarCodigo(img, true).catch(() => null);
+    if (entera) return entera;
+    const W = img.width, H = img.height;
+    for (const [fw, fh, e] of [[1, 0.5, 2], [0.6, 0.35, 2.5], [0.5, 0.25, 3]]) {
+      const w = W * fw, h = H * fh;
+      for (let j = 0; j <= 4; j++) for (let i = 0; i <= (fw < 1 ? 2 : 0); i++) {
+        const sx = fw < 1 ? (W - w) * i / 2 : 0, sy = (H - h) * j / 4;
+        const c = document.createElement("canvas"); c.width = Math.round(w * e); c.height = Math.round(h * e);
+        const ctx = c.getContext("2d", { willReadFrequently: true }); ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(img, sx, sy, w, h, 0, 0, c.width, c.height);
+        const r = await detectarCodigo(c, true).catch(() => null);
+        if (r) return { texto: r.texto, caja: { x0: sx + r.caja.x0 / e, y0: sy + r.caja.y0 / e, x1: sx + r.caja.x1 / e, y1: sy + r.caja.y1 / e } };
+      }
+    }
+    return null;
+  }
   let flujo = null, escaneando = false;
   $("#btnEscanear").onclick = async () => {
     try { flujo = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }); }
@@ -254,11 +272,15 @@
   async function procesarFoto(file) {
     espera("Leyendo código…");
     const img = await cargarImagen(file);
-    const cod = await detectarCodigo(img, true).catch(() => null);
+    // el código tomado de una foto anterior no se arrastra a la nueva (sí el escaneado o escrito a mano)
+    if (actual.fuente === "foto" || actual.fuente === "ocr") { actual.id = ""; actual.fuente = ""; $("#codigoTxt").textContent = "—"; $("#codigoFuente").textContent = ""; }
+    $("#avisoFoto").innerHTML = "";
+    const cod = await detectarCodigoFoto(img);
     if (cod) {
       if (actual.id && actual.id !== cod.texto) avisar("#avisoFoto", "warn", `⚠️ El código de la foto (${cod.texto}) no es el escaneado (${actual.id}). ¿Es la misma caja?`);
       else if (!actual.id) fijarCodigo(cod.texto, "foto");
     }
+    else avisar("#avisoFoto", "warn", "No encontré el código de barras. Para que lea bien, acérquese hasta que la etiqueta llene la pantalla y tome otra foto.");
     espera("Leyendo etiqueta… (la primera vez tarda más)");
     const w = await obtenerOCR();
     const { data } = await w.recognize(prepararParaOCR(img, cod && cod.caja), {}, { blocks: true });
@@ -275,8 +297,9 @@
     for (const div of $$("#campos .campo")) {
       const k = div.dataset.c, inp = div.querySelector("[data-k]");
       let nota = div.querySelector(".nota"); if (nota) nota.remove();
+      if (inp.dataset.auto) { inp.value = ""; delete inp.dataset.auto; }   // no arrastrar datos de la foto anterior
       if (!R[k]) { div.classList.toggle("bajo", P.OBLIGATORIOS.includes(k) && !inp.value); continue; }
-      inp.value = R[k].v;
+      inp.value = R[k].v; inp.dataset.auto = "1";
       const bajo = R[k].c < CFG.UMBRAL_CAMPO; div.classList.toggle("bajo", bajo);
       if (bajo) { nota = document.createElement("div"); nota.className = "nota"; nota.textContent = R[k].n || "Revise este dato"; div.appendChild(nota); }
     }
@@ -286,7 +309,7 @@
     calcularTotal(); revisarListo();
   }
   for (const inp of $$("#campos [data-k]")) inp.addEventListener("input", () => {
-    const div = inp.closest(".campo"); div.classList.remove("bajo"); const n = div.querySelector(".nota"); if (n) n.remove();
+    const div = inp.closest(".campo"); delete inp.dataset.auto; div.classList.remove("bajo"); const n = div.querySelector(".nota"); if (n) n.remove();
     calcularTotal(); revisarListo();
   });
   $("#posicion").oninput = revisarListo;
