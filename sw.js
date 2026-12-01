@@ -1,5 +1,5 @@
 /* sw.js — guarda la app y sus librerías en el celular para que funcione sin señal. */
-const VERSION = "cf-1.3.1";
+const VERSION = "cf-1.4.0";
 const ARCHIVOS = [
   "./", "./index.html", "./app.js", "./parser.js", "./config.js", "./catalogos.json", "./manifest.webmanifest",
   "./icon-192.png", "./icon-512.png",

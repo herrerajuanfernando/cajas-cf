@@ -125,5 +125,31 @@
     return { renglones, palabras };
   }
 
-  g.OcrPaddle = { preparar, leer };
+  // Etiqueta principal: se agrupan los renglones cercanos y gana el grupo con más letra legible (cantidad × tamaño),
+  // que es la etiqueta más cercana a la cámara. Se recorta y se amplía para volver a leerla.
+  function recortarEtiqueta(img, renglones) {
+    if (renglones.length < 3) return null;
+    const padre = renglones.map((_, i) => i);
+    const raiz = (i) => (padre[i] === i ? i : (padre[i] = raiz(padre[i])));
+    for (let i = 0; i < renglones.length; i++) for (let j = i + 1; j < renglones.length; j++) {
+      const a = renglones[i], b = renglones[j], ha = a.y1 - a.y0, hb = b.y1 - b.y0, h = Math.min(ha, hb);
+      if (Math.max(ha, hb) > 2.2 * h) continue;                           // un rótulo grande no es de la etiqueta
+      const dx = Math.max(0, a.x0 - b.x1, b.x0 - a.x1), dy = Math.max(0, a.y0 - b.y1, b.y0 - a.y1);
+      if (dx < 5 * h && dy < 2.2 * h) padre[raiz(i)] = raiz(j);
+    }
+    const grupos = new Map();
+    renglones.forEach((r, i) => { const k = raiz(i); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(r); });
+    const nota = (g) => g.reduce((t, r) => t + r.t.length * (r.y1 - r.y0), 0);
+    const g = [...grupos.values()].sort((a, b) => nota(b) - nota(a))[0];
+    const hs = g.map((r) => r.y1 - r.y0).sort((a, b) => a - b), h = hs[hs.length >> 1];
+    const L = Math.max(0, Math.min(...g.map((r) => r.x0)) - 2 * h), T = Math.max(0, Math.min(...g.map((r) => r.y0)) - 2 * h);
+    const W = Math.min(img.width, Math.max(...g.map((r) => r.x1)) + 2 * h) - L, H = Math.min(img.height, Math.max(...g.map((r) => r.y1)) + 3 * h) - T;
+    if (W < 100 || H < 60 || (W > 0.93 * img.width && H > 0.8 * img.height)) return null;   // ya llena la foto
+    const e = Math.min(3, 1600 / W);
+    const c = lienzo(Math.round(W * e), Math.round(H * e)), ctx = c.getContext("2d", { willReadFrequently: true });
+    ctx.imageSmoothingQuality = "high"; ctx.drawImage(img, L, T, W, H, 0, 0, c.width, c.height);
+    return c;
+  }
+
+  g.OcrPaddle = { preparar, leer, recortarEtiqueta };
 })(window);

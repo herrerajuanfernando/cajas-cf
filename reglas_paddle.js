@@ -50,6 +50,22 @@
         if (i > 0 && /\d$/.test(texto.slice(0, i)) && (!mejor || largo > mejor.largo)) mejor = { v, i, largo, k: texto.slice(i, i + largo), seguro: false };
       }
     }
+    return mejor || empaqueUnError(texto, cat);
+  }
+
+  const TALLOS_CONFUSOS = /[0-9DA][0-9DA]$/;
+  const comoNumero = (x) => x.replace(/D/g, "0").replace(/A/g, "4");
+  // Empaque largo con un solo carácter equivocado («TMR16» o «TART6» por «TAR16»)
+  function empaqueUnError(texto, cat) {
+    let mejor = null;
+    for (const v of cat["Empaque"] || []) {
+      const k = K(v); if (k.length < 5) continue;
+      for (let i = texto.length - k.length; i > 0; i--) {
+        let errores = 0;
+        for (let j = 0; j < k.length && errores < 2; j++) if (texto[i + j] !== k[j]) errores++;
+        if (errores === 1 && TALLOS_CONFUSOS.test(texto.slice(0, i)) && /\d/.test(texto.slice(i - 2, i))) { if (!mejor || i > mejor.i) mejor = { v, i, k: texto.slice(i, i + k.length), seguro: false }; break; }
+      }
+    }
     return mejor;
   }
 
@@ -83,6 +99,7 @@
     }
     const textos = fs.map((f) => ({ y: f.y, k: K(f.w.map((p) => p.t).join("")), s: Math.min(...f.w.map((p) => p.s)) }));
     textos.forEach((f, i) => {
+      if (/DEST1N|KUEHNE|NAGE/.test(f.k)) return;            // pie de la etiqueta, no es una línea de flor
       const emp = empaqueEn(f.k, cat);
       if (!emp) return;
       let val = despues(f.k.slice(emp.i + emp.k.length), cat);
@@ -95,8 +112,9 @@
         }
       }
       let antes = junto.slice(0, emp.i);
+      if (TALLOS_CONFUSOS.test(antes) && !/\d\d$/.test(antes)) antes = antes.slice(0, -2) + comoNumero(antes.slice(-2));
       if (!val) {                                            // se salva lo que sí se leyó: tallos, empaque, color y peso
-        if (!/\d{2}$/.test(antes)) return;
+        if (!/\d{2}$/.test(antes) || emp.v === "NOEMP" || !dentro(antes, cat["Característica"], 3)) return;   // una línea de flor siempre trae su color
         const resto = f.k.slice(emp.i + emp.k.length);
         const peso = [...(cat["Gramaje"] || [])].filter((g) => g.length >= 3).sort((a, b) => b.length - a.length).find((g) => resto.endsWith(K(g)));
         val = { bn: 0, lon: "", peso: peso || "" };
@@ -108,16 +126,24 @@
       // nombre y color: en este renglón o, si la etiqueta está torcida, en el de arriba
       const arriba = textos[i - 1] && Math.abs(textos[i - 1].y - f.y) <= 1.4 * alto ? textos[i - 1].k : "";
       const abajo = textos[i + 1] && Math.abs(textos[i + 1].y - f.y) <= 1.4 * alto ? textos[i + 1].k : "";
-      const color = dentro(antes, cat["Característica"], 3) || dentro(arriba, cat["Característica"], 4);
+      // color: primero el de este mismo renglón (aunque salga cortado) y solo después el del renglón de arriba
+      const porInicio = (texto) => {
+        const cand = (cat["Característica"] || []).filter((c) => K(c).length >= 9 && texto.includes(K(c).slice(0, 7)));
+        return cand.length && new Set(cand.map((c) => K(c).slice(0, 7))).size === 1 ? { v: cand.sort((a, b) => a.length - b.length)[0] } : null;
+      };
+      const propio = dentro(antes, cat["Característica"], 3);
+      const color = propio || porInicio(antes) || dentro(arriba, cat["Característica"], 4) || porInicio(arriba);
+      const colorSeguro = !!propio;
       let vari = dentro(antes, cat["Variedad"], 5) || dentro(arriba, cat["Variedad"], 5) || dentro(abajo, cat["Variedad"], 5);
       let variSegura = !!vari;
       if (vari && vari.v === "Xlence" && /T1N|TLN/.test(antes + " " + arriba + " " + abajo) && (cat["Variedad"] || []).includes("Xlence Tinted")) vari = { v: "Xlence Tinted" };
       if (!vari) { const a = variedadAprox(antes + " " + arriba + " " + abajo, cat); if (a) vari = { v: a }; }
+      if (vari && vari.v === "Xlence" && color && color.v !== "NINGUNO" && (cat["Variedad"] || []).includes("Xlence Tinted")) { vari = { v: "Xlence Tinted" }; variSegura = false; }
       const gramOk = (cat["Gramaje"] || []).includes(val.peso);
       sal.lineas.push({
         v: { "Variedad": vari ? vari.v : "", "Característica": color ? color.v : "", "Punto Corte": aper, "Tallos": st, "Empaque": emp.v,
           "Núm. Bunch": val.bn, "Longitud": val.lon ? +val.lon : "", "Gramaje": val.peso },
-        c: { "Variedad": vari ? (variSegura ? 0.9 : 0.5) : 0, "Característica": color ? (dentro(antes, cat["Característica"], 3) ? 0.9 : 0.5) : 0, "Punto Corte": aper ? 0.9 : 0, "Tallos": st >= 1 && st <= 30 ? 0.9 : 0.2,
+        c: { "Variedad": vari ? (variSegura ? 0.9 : 0.5) : 0, "Característica": color ? (colorSeguro ? 0.9 : 0.5) : 0, "Punto Corte": aper ? 0.9 : 0, "Tallos": st >= 1 && st <= 30 ? 0.9 : 0.2,
           "Empaque": emp.seguro ? 0.9 : 0.5, "Núm. Bunch": val.bn ? 0.7 : 0, "Longitud": val.lon ? 0.9 : 0, "Gramaje": gramOk ? 0.9 : 0.2 },
       });
     });

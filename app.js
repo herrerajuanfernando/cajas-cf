@@ -288,8 +288,19 @@
     espera("Leyendo etiqueta… (la primera vez tarda más)");
     let R = null;
     try {                                                     // lector principal (PaddleOCR)
-      const L = await OcrPaddle.leer(img, (i, n) => espera(`Leyendo etiqueta… ${Math.round(100 * i / n)} %`));
+      let L = await OcrPaddle.leer(img, (i, n) => espera(`Buscando la etiqueta… ${Math.round(100 * i / n)} %`));
       R = P.paraFormulario(L.palabras, catalogos);
+      const recorte = OcrPaddle.recortarEtiqueta(img, L.renglones);
+      if (recorte) {                                          // segunda lectura, solo de la etiqueta y ampliada
+        const L2 = await OcrPaddle.leer(recorte, (i, n) => espera(`Leyendo etiqueta… ${Math.round(100 * i / n)} %`));
+        const R2 = P.paraFormulario(L2.palabras, catalogos);
+        const puntos = (x) => x._lineas.lineas.reduce((s, l) => s + Object.values(l.c).filter((v) => v >= 0.5).length, 0) + (x._lineas.cuadra ? 5 : 0);
+        if (puntos(R2) >= puntos(R)) R = R2;
+        if (!actual.id) {                                     // en el recorte el código de barras se ve más grande
+          const c2 = await detectarCodigo(recorte, true).catch(() => null);
+          if (c2) { fijarCodigo(c2.texto, "foto"); $("#avisoFoto").innerHTML = ""; }
+        }
+      }
     } catch (err) {
       console.warn("Lector principal no disponible, se usa el de respaldo", err);
       const w = await obtenerOCR();
@@ -303,6 +314,7 @@
     actual.ocr = R; actual.usoFoto = true;
     ponerEnFormulario(R);
     const lineas = (R._lineas && R._lineas.lineas) || [];
+    if (R._lineas && !lineas.length) avisar("#avisoRevisar", "warn", "No pude leer la tabla de la etiqueta. Acérquese hasta que la etiqueta llene la pantalla, sostenga el celular quieto y repita la foto.");
     if (lineas.length > 1) {                                  // todavía se guarda una fila por caja: que se vea el detalle
       const detalle = lineas.map((l) => `${l.v["Característica"] || "color?"}${l.c["Característica"] < 0.8 ? " (revisar color)" : ""}: ${l.v["Núm. Bunch"] || "?"} ramos × ${l.v["Tallos"] || "?"} tallos, ${l.v["Gramaje"]}`).join(" · ");
       avisar("#avisoRevisar", "warn", `Caja con ${lineas.length} líneas (${detalle}). Anote el detalle en Observaciones y guarde la caja UNA sola vez.`);
