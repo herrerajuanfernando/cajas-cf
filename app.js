@@ -78,7 +78,11 @@
     }
     $("#otroNombre").classList.toggle("oculto", sel.value !== "__otro");
   }
-  for (const b of $$("[data-modulo]")) b.onclick = () => { ingreso.modulo = b.dataset.modulo; pintarIngreso(); };
+  for (const b of $$("[data-modulo]")) b.onclick = () => {
+    // Flor Sobrante ahora es una app aparte
+    if (b.dataset.modulo.startsWith("fs_")) { location.href = "https://flor-sobrante-florsani.netlify.app/"; return; }
+    ingreso.modulo = b.dataset.modulo; pintarIngreso();
+  };
   for (const b of $$("[data-finca]")) b.onclick = () => { ingreso.finca = b.dataset.finca; pintarIngreso(); };
   $("#selNombre").onchange = () => $("#otroNombre").classList.toggle("oculto", $("#selNombre").value !== "__otro");
   $("#btnEntrar").onclick = () => {
