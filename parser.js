@@ -211,7 +211,7 @@
     return R;
   }
 
-  const OBLIGATORIOS = ["Variedad", "Cliente", "Gramaje", "Tallos", "Núm. Bunch", "Tipo Caja", "Empaque", "Punto Corte"];
+  const OBLIGATORIOS = ["Variedad", "Gramaje", "Tallos", "Núm. Bunch", "Tipo Caja", "Empaque", "Punto Corte"];
   function camposARevisar(R) {
     return OBLIGATORIOS.filter((c) => !R[c] || R[c].c < UMBRAL_CAMPO);
   }

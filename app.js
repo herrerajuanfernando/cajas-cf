@@ -337,6 +337,9 @@
       avisar("#avisoRevisar", "warn", `Caja con ${lineas.length} líneas (${detalle}). Anote el detalle en Observaciones y guarde la caja UNA sola vez.`);
     }
   }
+  // Cliente y marca no hacen falta para el inventario; los tallos cambian de una caja a otra: ninguno se marca en rojo por duda
+  const SIN_ALERTA = ["Cliente", "Marca", "Tallos"];
+  const dudoso = (R, k) => !SIN_ALERTA.includes(k) && R[k].c < CFG.UMBRAL_CAMPO;
   function ponerEnFormulario(R) {
     $("#cardLectura").classList.remove("oculto");
     for (const div of $$("#campos .campo")) {
@@ -345,11 +348,11 @@
       if (inp.dataset.auto) { inp.value = ""; delete inp.dataset.auto; }   // no arrastrar datos de la foto anterior
       if (!R[k]) { div.classList.toggle("bajo", P.OBLIGATORIOS.includes(k) && !inp.value); continue; }
       inp.value = R[k].v; inp.dataset.auto = "1";
-      const bajo = R[k].c < CFG.UMBRAL_CAMPO; div.classList.toggle("bajo", bajo);
+      const bajo = dudoso(R, k); div.classList.toggle("bajo", bajo);
       if (bajo) { nota = document.createElement("div"); nota.className = "nota"; nota.textContent = R[k].n || "Revise este dato"; div.appendChild(nota); }
     }
     for (const k of ["Caja n/N", "Subcliente"]) $(`input[type=hidden][data-k="${k}"]`).value = R[k] ? R[k].v : "";
-    const rev = P.OBLIGATORIOS.filter((k) => !R[k] || R[k].c < CFG.UMBRAL_CAMPO);
+    const rev = P.OBLIGATORIOS.filter((k) => !R[k] || dudoso(R, k));
     avisar("#avisoRevisar", rev.length ? "warn" : "ok", rev.length ? `Revise lo marcado en rojo: ${rev.join(", ")}.` : "Etiqueta leída ✓ Revise y guarde.");
     calcularTotal(); revisarListo();
   }
@@ -378,7 +381,7 @@
     if (!actual.id && !(await confirmar("La caja no tiene código de barras. ¿Guardarla igual? Quedará para revisión."))) return;
     const dup = buscarDuplicado(actual.id);
     if (dup && !(await confirmar(`Esta caja (${actual.id}) ya se registró ${dup.donde} el ${dup.fecha}. ¿Guardarla OTRA vez?`))) return;
-    const corregidos = actual.ocr ? P.OBLIGATORIOS.concat(["Característica", "Longitud", "Marca", "Pedido"]).filter((k) => actual.ocr[k] && P.norm(actual.ocr[k].v) !== P.norm(valor(k))) : [];
+    const corregidos = actual.ocr ? P.OBLIGATORIOS.concat(["Cliente", "Característica", "Longitud", "Marca", "Pedido"]).filter((k) => actual.ocr[k] && P.norm(actual.ocr[k].v) !== P.norm(valor(k))) : [];
     const obs = [$("#observaciones").value.trim(), $("#devolucion").checked ? "Devolución: " + $("#motivo").value : ""].filter(Boolean).join(" · ");
     const ahora = new Date();
     const reg = {

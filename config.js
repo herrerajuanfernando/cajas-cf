@@ -27,5 +27,5 @@ window.CONFIG_CF = {
     "Pyganta": ["Juan Colcha", "Clemente Mamallacta", "Juan Fernando Herrera Eras"],
   },
 
-  VERSION: "1.5.1",
+  VERSION: "1.6.0",
 };
