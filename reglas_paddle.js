@@ -214,6 +214,52 @@
     return sal;
   }
 
+  /* Variedad: en Gypsophila son pocos nombres, así que se busca cada uno en TODA la etiqueta tolerando letras mal leídas.
+     La distancia es la de edición del nombre contra cualquier trozo del renglón (0 = escrito igual). */
+  const LETRAS = (s) => String(s).normalize("NFKD").toUpperCase().replace(/0/g, "O").replace(/[1|]/g, "I").replace(/5/g, "S").replace(/8/g, "B").replace(/[^A-Z]/g, "");
+  function distancia(patron, texto) {
+    let fila = new Array(texto.length + 1).fill(0);
+    for (let i = 1; i <= patron.length; i++) {
+      const sig = [i];
+      for (let j = 1; j <= texto.length; j++) sig.push(Math.min(fila[j - 1] + (patron[i - 1] === texto[j - 1] ? 0 : 1), fila[j] + 1, sig[j - 1] + 1));
+      fila = sig;
+    }
+    return Math.min(...fila);
+  }
+  function variedadGyp(palabras, cat) {
+    if (!palabras.length) return null;
+    const rs = filas(palabras).fs.map((f) => LETRAS(f.w.map((p) => p.t).join(""))).filter((r) => !/DESTIN|KUEHNE|NAGEL/.test(r));
+    const hay = (pat, r, max) => distancia(pat, r) <= max;
+    const halladas = [];
+    rs.forEach((r, i) => {
+      const gyp = hay("GYPSOPHILA", r, 3), cerca = [rs[i - 1] || "", r, rs[i + 1] || ""];
+      let familia = null, errores = 0;
+      if (!/EXCEL/.test(r) && (hay("XLENCE", r, gyp ? 2 : 1) || r.includes("LENCE"))) { familia = "Xlence"; errores = distancia("XLENCE", r); }
+      else if (hay("BILLION", r, 2) && cerca.some((x) => hay("LIGHTS", x, 2))) familia = "Billion Lights";
+      else if (hay("SMALLBLOOM", r, 2)) familia = "Small Bloom";
+      else if (gyp && hay("CLOUDS", r, 1)) familia = "Clouds";
+      else if (gyp && r.includes("ANGEL")) familia = "Angel";
+      if (!familia) return;
+      const tinted = hay("TINTED", r, 1) || (gyp && cerca.some((x) => hay("TINTED", x, 1)));
+      const glitter = cerca.some((x) => hay("GLITTER", x, 1)), guirnalda = hay("GARLAND", r, 1);
+      let v = familia;
+      if (familia === "Xlence") v = guirnalda ? "Xlence - Garlands" : tinted && glitter ? "Xlence + Tinted + Glitter" : glitter ? "Xlence + Glitter" : tinted ? "Xlence Tinted" : "Xlence";
+      else if (tinted && (familia === "Angel" || familia === "Billion Lights")) v = familia + " Tinted";
+      if ((cat["Variedad"] || []).includes(v)) halladas.push({ v, seguro: errores <= 1 && gyp });
+    });
+    if (halladas.length) {
+      const mejor = halladas.find((h) => h.seguro) || halladas[0];
+      return { ...mejor, varias: [...new Set(halladas.map((h) => h.v))] };
+    }
+    // dice «Gypsophila» pero el nombre no se lee: se propone la más común, siempre para confirmar
+    if (rs.some((r) => hay("GYPSOPHILA", r, 2) || r.includes("EXCELLENCE"))) {
+      // «Watercolor» o «Rainbow» solo salen en flor tinturada
+      const v = rs.some((r) => /WATERCOLOR|RAINBOW|RALNBOW/.test(r)) ? "Xlence Tinted" : "Xlence";
+      return { v, seguro: false, supuesta: true, varias: [v] };
+    }
+    return null;
+  }
+
   // Campos para el formulario actual (una línea). Con varias líneas no se rellena lo que cambia entre ellas.
   function paraFormulario(palabras, cat) {
     const R = P.extraer(palabras, cat), x = extraerPaddle(palabras, cat);
@@ -239,6 +285,17 @@
       R["Marca"] = parecido >= 0.75 ? { v, c: 0.9, n: "" } : { v: u.marca, c: 0.6, n: "revise la marca" };
     } else if (R["Marca"] && R["Marca"].c < 0.8) delete R["Marca"];
     if (u.tipo) R["Tipo Caja"] = { v: u.tipo, c: 0.9, n: "" };
+    if (!R["Variedad"] || !(cat["Variedad"] || []).includes(R["Variedad"].v)) {
+      const deLineas = x.lineas.map((l) => l.v["Variedad"]).filter(Boolean);
+      const g = deLineas.length ? { v: deLineas[0], seguro: false, varias: [...new Set(deLineas)] } : variedadGyp(palabras, cat);
+      if (g) {
+        let v = g.v;
+        const tenida = x.lineas.some((l) => l.v["Característica"] && l.v["Característica"] !== "NINGUNO");
+        if (!deLineas.length && v === "Xlence" && tenida && (cat["Variedad"] || []).includes("Xlence Tinted")) v = "Xlence Tinted";
+        const segura = g.seguro && g.varias.length === 1 && v === g.v;
+        R["Variedad"] = { v, c: segura ? 0.85 : 0.5, n: g.varias.length > 1 ? `la caja tiene ${g.varias.join(" y ")}: confirme` : segura ? "" : "confirme la variedad" };
+      }
+    }
     const aperturas = [...new Set(u.aper)];
     if (aperturas.length === 1 && (!R["Punto Corte"] || R["Punto Corte"].c < 0.8)) R["Punto Corte"] = { v: aperturas[0], c: 0.9, n: "" };
     // el nombre del cliente se corta y se mezcla con otras notas: siempre se confirma
@@ -249,4 +306,5 @@
 
   P.extraerPaddle = extraerPaddle;
   P.paraFormulario = paraFormulario;
+  P.variedadGyp = variedadGyp;
 })(typeof window !== "undefined" ? window : globalThis);
