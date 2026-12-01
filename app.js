@@ -121,7 +121,24 @@
   for (const b of $$("[data-ubic]")) b.onclick = () => {
     ubicBase = b.dataset.ubic;
     for (const x of $$("[data-ubic]")) x.classList.toggle("sel", x === b);
-    $("#posicion").classList.toggle("oculto", !/^Rack/.test(ubicBase));
+    $("#posicion").value = ""; pintarPosiciones();
+    revisarListo();
+  };
+  // Posiciones de cada rack según el inventario (hoja BASE de rotación); «Otra» permite escribirla
+  function pintarPosiciones() {
+    const esRack = /^Rack/.test(ubicBase), lista = esRack ? (((catalogos["Racks"] || {})[sesion.finca] || {})[ubicBase] || []) : [];
+    const sel = $("#posicionLista"), txt = $("#posicion"), actual = txt.value.trim().toUpperCase();
+    sel.classList.toggle("oculto", !esRack);
+    if (!esRack) { txt.classList.add("oculto"); return; }
+    sel.innerHTML = '<option value="">Elija la posición (opcional)</option>' + lista.map((p) => `<option>${p}</option>`).join("") + '<option value="otra">➕ Otra (escribir)</option>';
+    const enLista = lista.includes(actual);
+    sel.value = enLista ? actual : actual ? "otra" : "";
+    txt.classList.toggle("oculto", sel.value !== "otra");
+  }
+  $("#posicionLista").onchange = () => {
+    const v = $("#posicionLista").value, txt = $("#posicion");
+    txt.value = v === "otra" ? "" : v; txt.classList.toggle("oculto", v !== "otra");
+    if (v === "otra") txt.focus();
     revisarListo();
   };
   function ubicacionFinal() {

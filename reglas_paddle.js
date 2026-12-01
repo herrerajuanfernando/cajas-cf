@@ -155,6 +155,65 @@
     return sal;
   }
 
+  /* Datos por su UBICACIÓN en la etiqueta:
+       fila 1            cliente (arriba del todo, a la izquierda)
+       fila 2            subcliente
+       ── línea ──
+       Marca   Tipo   Pedido   BN: n   n/N      <- la fila encerrada entre las dos líneas
+       ── línea ──
+       … CAR  APER  ST  Emp …                   <- el punto de apertura es la columna bajo «APER»            */
+  function porUbicacion(palabras, cat) {
+    const sal = { cliente: "", marca: "", tipo: "", aper: [] };
+    if (!palabras.length) return sal;
+    const { t, alto } = filas(palabras);
+    const w = palabras.map((p) => ({ ...p, y: (p.y0 + p.y1) / 2 - t * (p.x0 + p.x1) / 2 }));
+    const h = alto;
+    const enFila = (y, tol) => w.filter((p) => Math.abs(p.y - y) <= (tol || 0.75) * h).sort((a, b) => a.x0 - b.x0);
+
+    const marcaBN = w.find((p) => /^BN\s*[:;.]/i.test(p.t)) || w.find((p) => /BN\s*[:;]\s*\d/i.test(p.t));
+    if (marcaBN) {
+      const izq = enFila(marcaBN.y, 0.9).filter((p) => p.x0 < marcaBN.x0 && !/^(PULL|DATE|VARIETY|FLORAL|CAR|BN)/i.test(P.norm(p.t)));
+      const tipos = (cat["Tipo Caja"] || []).map(K);
+      let iTipo = -1;
+      izq.forEach((p, i) => { if (tipos.includes(K(p.t))) iTipo = i; });
+      if (iTipo >= 0) sal.tipo = (cat["Tipo Caja"] || [])[tipos.indexOf(K(izq[iTipo].t))];
+      const antes = (iTipo >= 0 ? izq.slice(0, iTipo) : izq).filter((p) => /[A-Za-z]{2,}/.test(p.t));
+      sal.marca = antes.map((p) => p.t).join(" ").trim();
+
+      // cliente: la fila más alta de la etiqueta cuyo texto arranca en el margen izquierdo
+      const margen = antes.length ? antes[0].x0 : Math.min(...w.filter((p) => p.y < marcaBN.y && p.y > marcaBN.y - 6 * h).map((p) => p.x0));
+      const arriba = w.filter((p) => p.y < marcaBN.y - 0.9 * h && p.y > marcaBN.y - 6.5 * h && Math.abs(p.x0 - margen) <= 3.5 * h && /[A-Za-z]{2,}/.test(p.t))
+        .sort((a, b) => a.y - b.y);
+      if (arriba.length) {
+        const nombre = [];
+        let fin = null;
+        for (const p of enFila(arriba[0].y, 0.9).filter((q) => q.x0 >= margen - 3.5 * h)) {
+          if (/^\d{3,}$/.test(p.t) || /^(UPC|PRE)/i.test(p.t) || (fin !== null && p.x0 - fin > 3 * h)) break;
+          nombre.push(p.t); fin = p.x1;
+        }
+        sal.cliente = nombre.join(" ").trim();
+      }
+    }
+
+    const cab = w.find((p) => /APER|APEK|APFR/i.test(p.t));
+    if (cab) {
+      const i = cab.t.search(/APER|APEK|APFR/i), xa = cab.x0 + ((i + 2) * (cab.x1 - cab.x0)) / cab.t.length;
+      const validos = cat["Punto Corte"] || [];
+      const hallados = [];
+      for (const p of w) {
+        if (p.y <= cab.y + 0.5 * h || p.y > cab.y + 9 * h) continue;
+        const re = /STAND[A-Z]*|\d{2,3}/gi; let m;
+        while ((m = re.exec(p.t))) {
+          const x = p.x0 + ((m.index + m[0].length / 2) * (p.x1 - p.x0)) / p.t.length;
+          const v = /^STAND/i.test(m[0]) ? "STANDAR" : m[0];
+          if (validos.includes(v) && Math.abs(x - xa) <= 2 * h) hallados.push({ v, y: p.y });
+        }
+      }
+      sal.aper = hallados.sort((a, b) => a.y - b.y).map((x) => x.v);
+    }
+    return sal;
+  }
+
   // Campos para el formulario actual (una línea). Con varias líneas no se rellena lo que cambia entre ellas.
   function paraFormulario(palabras, cat) {
     const R = P.extraer(palabras, cat), x = extraerPaddle(palabras, cat);
@@ -173,6 +232,15 @@
       const coincide = x.lineas.length === 1 && x.cuadra;
       R["Núm. Bunch"] = { v: x.bnCabecera, c: coincide ? 0.97 : 0.6, n: coincide ? "" : "revise los ramos" };
     }
+    const u = porUbicacion(palabras, cat);
+    if (u.cliente) R["Cliente"] = { v: u.cliente, c: 0.7, n: "confirme el cliente" };
+    if (u.marca) {
+      const [v, parecido] = P.mejorDeCatalogo(u.marca, [...(cat["Marca"] || []), "Florsani"]);
+      R["Marca"] = parecido >= 0.75 ? { v, c: 0.9, n: "" } : { v: u.marca, c: 0.6, n: "revise la marca" };
+    } else if (R["Marca"] && R["Marca"].c < 0.8) delete R["Marca"];
+    if (u.tipo) R["Tipo Caja"] = { v: u.tipo, c: 0.9, n: "" };
+    const aperturas = [...new Set(u.aper)];
+    if (aperturas.length === 1 && (!R["Punto Corte"] || R["Punto Corte"].c < 0.8)) R["Punto Corte"] = { v: aperturas[0], c: 0.9, n: "" };
     // el nombre del cliente se corta y se mezcla con otras notas: siempre se confirma
     if (R["Cliente"]) R["Cliente"] = { v: R["Cliente"].v, c: Math.min(R["Cliente"].c, 0.7), n: "confirme el cliente" };
     R._lineas = x;
