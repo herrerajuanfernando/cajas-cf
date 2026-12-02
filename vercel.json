@@ -1,0 +1,6 @@
+{
+  "buildCommand": "bash vercel-build.sh",
+  "outputDirectory": "sitio",
+  "installCommand": "",
+  "framework": null
+}
