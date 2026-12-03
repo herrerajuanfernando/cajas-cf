@@ -494,6 +494,19 @@
     };
   };
 
+  $("#btnCorreo").onclick = async () => {
+    if (!CFG.SHEET_URL) return alert("La app no tiene configurado el Google Sheet. Avise a Planning.");
+    if (!navigator.onLine) return alert("No hay señal. Intente al salir del cuarto frío.");
+    const b = $("#btnCorreo"), txt = b.textContent; b.disabled = true; b.textContent = "Enviando…";
+    try {
+      await enviarSheet();                                   // primero sube lo que haya quedado pendiente
+      const r = await (await fetch(CFG.SHEET_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=UTF-8" }, redirect: "follow", credentials: "omit",
+        body: JSON.stringify({ accion: "excelCajas", pin: sesion.pin, fecha: hoy() }) })).json();
+      alert(!r.ok ? r.error : r.vacio ? "Todavía no hay cajas de hoy en el Google Sheet. Suba primero las cajas con «Subir»." : `Excel enviado al correo: ${r.cajas} cajas · ${Number(r.tallos).toLocaleString("es-EC")} tallos.`);
+    } catch { alert("El servidor no respondió. Intente de nuevo en un momento."); }
+    finally { b.disabled = false; b.textContent = txt; }
+  };
+
   $("#btnCSV").onclick = () => {
     const filas = [...cola.map((r) => ({ ...r, Estado: "Por subir" })), ...hist.map((r) => ({ ...r, Estado: "Subida (lote " + r.Lote + ")" }))];
     const cols = [...CAMPOS_LOTE, "Estado"];
