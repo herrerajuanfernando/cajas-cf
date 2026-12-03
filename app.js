@@ -14,6 +14,7 @@
   };
   let sesion = LS.get("cf_sesion", null);          // {modulo, finca, nombre, pin}
   let cola = LS.get("cf_cola", []), hist = LS.get("cf_hist", []), lotes = LS.get("cf_lotes", []);
+  let colaSheet = LS.get("cf_cola_sheet", []);   // cajas que faltan por guardar en el Google Sheet
   let catalogos = {};
   let actual = { id: "", fuente: "", ocr: null, usoFoto: false };
   let ubicBase = "", fincaResumen = null;
@@ -412,7 +413,7 @@
 
   // ---------------------------------------------------------------- cola, hoy, subir
   function pintarCola() {
-    $("#colaTitulo").textContent = `Por subir: ${cola.length}`;
+    $("#colaTitulo").textContent = `Por subir: ${cola.length}` + (colaSheet.length ? ` · Sheet pendiente: ${colaSheet.length}` : "");
     $("#colaAyuda").classList.toggle("oculto", cola.length > 0);
     $("#listaCola").innerHTML = cola.map((r, i) => `<li><div class="info"><b>${r["Variedad"]} · ${r["Cliente"]}</b>
       <div class="s">${r.ID || "sin código"} · ${r["Cantidad Cajas"]}×${r["Núm. Bunch"]}×${r["Tallos"]} = ${tallosDe(r).toLocaleString("es-EC")} tallos · ${r["Num Palet"]}</div></div>
@@ -437,6 +438,27 @@
       <div class="s">${r["Cantidad Cajas"]} caja(s) · ${tallosDe(r).toLocaleString("es-EC")} tallos · ${r["Num Palet"]}</div></div><span class="tag ${r._e === "subida" ? "ok" : ""}">${r._e}</span></li>`).join("");
   }
   $("#btnCambiarFinca").onclick = () => { fincaResumen = (fincaResumen || sesion.finca) === "Malchinguí" ? "Pyganta" : "Malchinguí"; pintarHoy(); };
+
+  // Copia de cada lote en el Google Sheet (hoja «Cajas»). Si no hay señal queda en cola y se reintenta sola.
+  let enviandoSheet = false;
+  async function enviarSheet() {
+    if (enviandoSheet || !CFG.SHEET_URL || !colaSheet.length || !sesion || !navigator.onLine) return;
+    enviandoSheet = true;
+    try {
+      while (colaSheet.length) {
+        const grupo = colaSheet.filter((r) => r.lote === colaSheet[0].lote).slice(0, 100);
+        let r;
+        try {
+          r = await (await fetch(CFG.SHEET_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=UTF-8" }, redirect: "follow", credentials: "omit",
+            body: JSON.stringify({ accion: "cajas", pin: sesion.pin, lote: grupo[0].lote, filas: grupo }) })).json();
+        } catch { break; }
+        if (!r.ok) { if (r.codigo === "DATOS") { colaSheet = colaSheet.filter((x) => !grupo.includes(x)); LS.set("cf_cola_sheet", colaSheet); continue; } break; }
+        colaSheet = colaSheet.filter((x) => !grupo.includes(x)); LS.set("cf_cola_sheet", colaSheet);
+      }
+    } finally { enviandoSheet = false; pintarCola(); }
+  }
+  window.addEventListener("online", enviarSheet);
+  setInterval(enviarSheet, 60000);
 
   function armarLotes(registros) {
     const salida = []; let act = [], largo = 0;
@@ -465,6 +487,8 @@
       const g = new Set(l.grupo); cola = cola.filter((r) => !g.has(r)); LS.set("cf_cola", cola);
       hist.push(...l.grupo.map((r) => ({ ...r, Lote: l.id }))); LS.set("cf_hist", hist);
       lotes.push({ id: l.id, url: l.url, n: l.grupo.length, fecha: new Date().toISOString() }); LS.set("cf_lotes", lotes);
+      colaSheet.push(...l.grupo.map((r, i) => ({ ...r, lote: l.id, op: `${l.id}-${i + 1}` }))); LS.set("cf_cola_sheet", colaSheet);
+      enviarSheet();
       b.disabled = true; b.textContent = `Envío ${+b.dataset.lote + 1} abierto ✓ — toque Enviar en el formulario`;
       pintarCola(); pintarHoy();
     };
@@ -480,4 +504,5 @@
 
   window.__cf = { armarLotes, CAMPOS_LOTE };
   iniciar();
+  enviarSheet();
 })();

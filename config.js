@@ -27,5 +27,9 @@ window.CONFIG_CF = {
     "Pyganta": ["Juan Colcha", "Clemente Mamallacta", "Juan Fernando Herrera Eras"],
   },
 
-  VERSION: "1.6.2",
+  // 7) Direccion del script de Google (la misma de Flor Sobrante). Cada lote que se sube al Forms se guarda tambien en la hoja «Cajas».
+  //    Vacia = no se guarda en Google Sheet.
+  SHEET_URL: "https://script.google.com/macros/s/AKfycbyBRXE6cYQrqmtN9-vMl0YvY0cF9nlhPpOM5sgnNur6LUKSygtWRmlJ9NJ_5sP9hUvo/exec",
+
+  VERSION: "1.7.0",
 };
