@@ -260,7 +260,7 @@
     return ocrPromesa;
   }
   $("#btnFoto").onclick = () => $("#inputFoto").click();
-  $("#btnSinEtiqueta").onclick = () => { $("#cardLectura").classList.remove("oculto"); revisarListo(); $("#cardLectura").scrollIntoView({ behavior: "smooth" }); };
+  $("#btnSinEtiqueta").onclick = () => { $("#cardLectura").classList.remove("oculto"); menus(true); revisarListo(); $("#cardLectura").scrollIntoView({ behavior: "smooth" }); };
   $("#inputFoto").onchange = async (e) => {
     const f = e.target.files[0]; e.target.value = ""; if (!f) return;
     try { await procesarFoto(f); }
@@ -342,7 +342,23 @@
   // Cliente y marca no hacen falta para el inventario; los tallos cambian de una caja a otra: ninguno se marca en rojo por duda
   const SIN_ALERTA = ["Cliente", "Marca", "Tallos"];
   const dudoso = (R, k) => !SIN_ALERTA.includes(k) && R[k].c < CFG.UMBRAL_CAMPO;
+  // llenado manual: menú desplegable en los campos con lista; «Otro» deja escribir
+  function menus(si) {
+    for (const div of $$("#campos .campo")) {
+      const k = div.dataset.c, inp = div.querySelector("[data-k]"), viejo = div.querySelector("select");
+      if (viejo) viejo.remove();
+      inp.classList.remove("oculto");
+      const ops = k === "Núm. Bunch" ? Array.from({ length: 50 }, (_, i) => String(i + 1)) : [...(catalogos[k] || [])].sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
+      if (!si || !ops.length || (inp.value && !ops.includes(inp.value))) continue;
+      const s = document.createElement("select");
+      s.add(new Option("Elija…", "")); for (const o of ops) s.add(new Option(o)); s.add(new Option("Otro (escribir)", "_otro"));
+      s.value = inp.value;
+      s.onchange = () => { const otro = s.value === "_otro"; inp.classList.toggle("oculto", !otro); inp.value = otro ? "" : s.value; inp.dispatchEvent(new Event("input")); if (otro) inp.focus(); };
+      inp.classList.add("oculto"); div.insertBefore(s, inp);
+    }
+  }
   function ponerEnFormulario(R) {
+    menus(false);
     $("#cardLectura").classList.remove("oculto");
     for (const div of $$("#campos .campo")) {
       const k = div.dataset.c, inp = div.querySelector("[data-k]");
@@ -402,6 +418,7 @@
   };
   function limpiarFormulario(silencioso) {
     actual = { id: "", fuente: "", ocr: null, usoFoto: false };
+    menus(false);
     $("#codigoTxt").textContent = "—"; $("#codigoFuente").textContent = ""; $("#codigoManual").value = "";
     for (const inp of $$("#cardLectura [data-k]")) inp.value = "";
     for (const div of $$("#campos .campo")) { div.classList.remove("bajo"); const n = div.querySelector(".nota"); if (n) n.remove(); }

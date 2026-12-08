@@ -31,5 +31,5 @@ window.CONFIG_CF = {
   //    Vacia = no se guarda en Google Sheet.
   SHEET_URL: "https://script.google.com/macros/s/AKfycbyBRXE6cYQrqmtN9-vMl0YvY0cF9nlhPpOM5sgnNur6LUKSygtWRmlJ9NJ_5sP9hUvo/exec",
 
-  VERSION: "1.7.3",
+  VERSION: "1.7.4",
 };
