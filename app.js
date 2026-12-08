@@ -260,6 +260,7 @@
     return ocrPromesa;
   }
   $("#btnFoto").onclick = () => $("#inputFoto").click();
+  $("#btnSinEtiqueta").onclick = () => { $("#cardLectura").classList.remove("oculto"); revisarListo(); $("#cardLectura").scrollIntoView({ behavior: "smooth" }); };
   $("#inputFoto").onchange = async (e) => {
     const f = e.target.files[0]; e.target.value = ""; if (!f) return;
     try { await procesarFoto(f); }
